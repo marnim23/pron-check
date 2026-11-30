@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>발음 체크</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111413);--ink:light-dark(#141816,#eef2ef);--mute:light-dark(#5d6661,#a3aca7);--line:light-dark(#e3e8e5,#2a302d);--soft:light-dark(#f3f6f4,#1a1f1d);--go:light-dark(#11804f,#3fcf8a);--goInk:light-dark(#fff,#08130d);--fix:light-dark(#c8371d,#ff7a5f);--fixBg:light-dark(#fdf0ec,#2b1813);--warn:light-dark(#a86b00,#f0c24b);--nat:light-dark(#2550c9,#86a6ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) max(4vw,16px) calc(24px + env(safe-area-inset-bottom,0px))}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--soft)}
+input,textarea,select{font:16px Figtree,system-ui,sans-serif;width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:42px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.presets button{font-size:14px;min-height:34px;padding:4px 10px}
+#rec{width:100%;min-height:68px;border:0;border-radius:18px;background:var(--go);color:var(--goInk);font-size:20px;font-weight:800;margin-top:12px}
+#rec.on{background:var(--fix);color:#fff}
+#rec:disabled{opacity:.45}
+.meter{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;background:var(--go)}
+.meter.warn i{background:var(--warn)}.meter.stop i{background:var(--fix)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px;margin-top:8px}
+.fig{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--bg)}
+.fig b{display:block;font-size:24px;line-height:1.1}
+.fig span{font-size:13px;color:var(--mute)}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.w{border-radius:10px;padding:4px 8px;font-size:17px;font-weight:600;background:var(--soft);border:2px solid transparent}
+.w small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.w.good{border-color:var(--go)}.w.mid{border-color:var(--warn)}.w.bad{border-color:var(--fix);background:var(--fixBg)}
+.notes li{margin-bottom:4px;font-size:15px}
+.err{color:var(--fix);font-size:15px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+td:nth-child(2){white-space:normal}
+.scroll{overflow-x:auto}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>발음 체크</h1>
+  <p class="mute">문장을 읽으면 Azure가 단어별 발음, 강세·끊어 읽기, 억양을 채점해요. 녹음은 내가 말한 부분만 잘라서 보내요.</p>
+
+  <div class="box" id="usageBox">
+    <div class="row" style="justify-content:space-between"><b>이번 달 Azure 사용량 (추정)</b><span class="mute" id="month"></span></div>
+    <div class="meter" id="meter"><i id="bar" style="width:0"></i></div>
+    <div id="usageTxt" class="mute"></div>
+  </div>
+
+  <h2>읽을 문장</h2>
+  <textarea id="ref">I went to the park yesterday and had some rice.</textarea>
+  <div class="presets" id="presets"></div>
+  <div class="row" style="margin-top:8px"><button id="listen">원어민 발음 듣기</button><span class="mute">(폰 기본 음성, Azure 사용량 안 씀)</span></div>
+  <button id="rec">녹음 시작</button>
+  <div id="recInfo" class="mute" style="margin-top:6px">버튼을 누르고 문장을 읽으세요. 다 읽고 3초쯤 조용하면 자동으로 끝나요. 생각하느라 멈춘 시간은 잘라내고 보내요.</div>
+  <div id="err" class="err"></div>
+
+  <section id="result" hidden>
+    <h2>결과</h2>
+    <div class="figs" id="figs"></div>
+    <div class="words" id="words"></div>
+    <ul class="notes" id="notes"></ul>
+    <button id="playMine">내 녹음 듣기</button>
+  </section>
+
+  <h2>녹음 기록</h2>
+  <div class="scroll"><table><thead><tr><th>시간</th><th>문장</th><th>길이</th><th>점수</th></tr></thead><tbody id="hist"></tbody></table></div>
+
+  <h2>설정</h2>
+  <details id="setBox">
+    <summary>Azure 키와 한도 설정</summary>
+    <p class="mute" style="margin-top:8px">키는 이 폰의 브라우저에만 저장되고, Azure 말고는 어디에도 보내지 않아요.</p>
+    <label for="key">Azure Speech 키 (KEY 1)</label><input id="key" type="password" autocomplete="off">
+    <label for="region">지역 (Location/Region, 예: koreacentral)</label><input id="region" placeholder="koreacentral">
+    <label for="limit">무료 한도 (분)</label><input id="limit" type="number" value="300">
+    <label for="stopAt">여기서 자동으로 멈추기 (분)</label><input id="stopAt" type="number" value="270">
+    <div class="row" style="margin-top:10px"><button id="saveSet">저장</button><button id="resetMonth">이번 달 기록 지우기</button></div>
+  </details>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.40.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = { get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+const PRESETS = ["I went to the park yesterday and had some rice.","Could you tell me how to get to the station?","I've been working at this company for about five years.","What I like most about my job is meeting new people.","I'd rather stay home and relax on weekends.","The weather was really nice, so we walked along the river."];
+const monthKey = () => new Date().toISOString().slice(0,7);
+let cfg = ls.get('pron.cfg', {key:'', region:'koreacentral', limit:300, stopAt:270});
+let log = ls.get('pron.log', []); // {t, month, sec, text, score}
+let lastWav = null, lastRaw = 0;
+
+/* ---------- usage ---------- */
+const usedSec = () => log.filter(x => x.month === monthKey()).reduce((a, x) => a + x.sec, 0);
+const fmt = s => { s = Math.round(s); const m = Math.floor(s/60); return m ? `${m}분 ${s%60}초` : `${s}초`; };
+function renderUsage(){
+  const used = usedSec(), lim = cfg.limit*60, stop = cfg.stopAt*60, pct = Math.min(100, used/lim*100);
+  $('#month').textContent = monthKey().replace('-', '년 ') + '월';
+  $('#bar').style.width = pct + '%';
+  $('#meter').className = 'meter' + (used >= stop ? ' stop' : used >= stop*0.85 ? ' warn' : '');
+  $('#usageTxt').innerHTML = `${esc(fmt(used))} 사용 · 무료까지 <b>${esc(fmt(Math.max(0, lim-used)))}</b> 남음 · ${esc(cfg.stopAt)}분이 되면 자동으로 멈춰요` +
+    (used >= stop ? '<br><b style="color:var(--fix)">자동 멈춤 지점에 도달했어요. 다음 달 1일에 다시 열려요.</b>' : used >= stop*0.85 ? '<br><b style="color:var(--warn)">멈춤 지점에 가까워요. 아껴 쓰세요.</b>' : '');
+  $('#hist').innerHTML = log.slice().reverse().slice(0, 40).map(x => `<tr><td>${esc(new Date(x.t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</td><td>${esc(x.text)}</td><td>${esc(x.sec.toFixed(1))}초</td><td>${x.score == null ? '-' : esc(Math.round(x.score))}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">아직 없어요</td></tr>';
+}
+
+/* ---------- presets / settings ---------- */
+$('#presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${esc(p.split(' ').slice(0,4).join(' '))}…</button>`).join('');
+$('#presets').onclick = e => { const b = e.target.closest('button'); if (b) $('#ref').value = PRESETS[b.dataset.i]; };
+$('#key').value = cfg.key; $('#region').value = cfg.region; $('#limit').value = cfg.limit; $('#stopAt').value = cfg.stopAt;
+if (!cfg.key) $('#setBox').open = true;
+$('#saveSet').onclick = () => {
+  cfg = {key:$('#key').value.trim(), region:$('#region').value.trim().toLowerCase() || 'koreacentral', limit:+$('#limit').value || 300, stopAt:Math.min(+$('#stopAt').value || 270, +$('#limit').value || 300)};
+  ls.set('pron.cfg', cfg); renderUsage(); $('#saveSet').textContent = '저장됨';
+  setTimeout(() => $('#saveSet').textContent = '저장', 1500);
+};
+$('#resetMonth').onclick = () => { if ($('#resetMonth').dataset.sure){ log = log.filter(x => x.month !== monthKey()); ls.set('pron.log', log); renderUsage(); delete $('#resetMonth').dataset.sure; $('#resetMonth').textContent = '이번 달 기록 지우기'; } else { $('#resetMonth').dataset.sure = 1; $('#resetMonth').textContent = '정말 지울까요? 한 번 더 누르기'; } };
+$('#listen').onclick = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance($('#ref').value); u.lang = 'en-US'; u.rate = .9; speechSynthesis.speak(u); } catch(e){} };
+
+/* ---------- recording: keep only the part where I spoke ---------- */
+let rec = null;
+async function startRec(){
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, channelCount:1}});
+  const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks = []; let noise = 0.008, spoke = false, lastVoice = 0; const t0 = performance.now();
+  node.onaudioprocess = e => {
+    const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d);
+    let s = 0; for (const v of d) s += v*v; const rms = Math.sqrt(s/d.length);
+    const now = performance.now();
+    if (!spoke && now - t0 < 500) noise = Math.max(0.006, noise*0.7 + rms*0.3);
+    if (rms > noise*3) { spoke = true; lastVoice = now; }
+    $('#recInfo').textContent = spoke ? '듣는 중... 끝나면 버튼을 누르거나 3초 쉬세요' : '말해보세요';
+    if ((spoke && now - lastVoice > 3500) || now - t0 > 60000) stopRec();
+  };
+  src.connect(node); node.connect(ctx.destination);
+  rec = {stream, ctx, node, chunks, rate:ctx.sampleRate, noise:() => noise, t0};
+  $('#rec').classList.add('on'); $('#rec').textContent = '녹음 끝내기';
+}
+function stopRec(){
+  if (!rec) return; const r = rec; rec = null;
+  r.node.disconnect(); r.stream.getTracks().forEach(t => t.stop()); r.ctx.close();
+  $('#rec').classList.remove('on'); $('#rec').textContent = '녹음 시작';
+  const all = new Float32Array(r.chunks.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of r.chunks){ all.set(c, o); o += c.length; }
+  const pcm = downsample(trim(all, r.rate, r.noise()), r.rate, 16000);
+  const sec = pcm.length / 16000, rawSec = all.length / r.rate;
+  lastRaw = rawSec;
+  if (sec < 0.4){ $('#recInfo').textContent = '말소리가 안 들렸어요. 다시 해보세요. (Azure로 안 보냈어요)'; return; }
+  send(pcm, sec);
+}
+// cut silence before and after, and shrink any pause inside to at most 0.5s
+function trim(x, rate, noise){
+  const f = Math.round(rate*0.02), th = noise*3, n = Math.floor(x.length/f), voiced = new Array(n);
+  for (let k = 0; k < n; k++){ let s = 0; for (let j = k*f; j < (k+1)*f; j++) s += x[j]*x[j]; voiced[k] = Math.sqrt(s/f) > th; }
+  const first = voiced.indexOf(true), last = voiced.lastIndexOf(true);
+  if (first < 0) return new Float32Array(0);
+  const pad = Math.round(0.25/0.02), maxGap = Math.round(0.5/0.02), keep = [];
+  let k = Math.max(0, first - pad);
+  const end = Math.min(n - 1, last + pad);
+  while (k <= end){
+    if (voiced[k] || k < first || k > last){ keep.push(k); k++; continue; }
+    let g = k; while (g <= last && !voiced[g]) g++;
+    const len = g - k;
+    if (len <= maxGap) for (let i = k; i < g; i++) keep.push(i);
+    else { for (let i = k; i < k + maxGap/2; i++) keep.push(i); for (let i = g - maxGap/2; i < g; i++) keep.push(i); }
+    k = g;
+  }
+  const out = new Float32Array(keep.length*f);
+  keep.forEach((fr, i) => out.set(x.subarray(fr*f, (fr+1)*f), i*f));
+  return out;
+}
+function downsample(x, from, to){
+  const r = from/to, out = new Float32Array(Math.floor(x.length/r));
+  for (let i = 0; i < out.length; i++){ const a = Math.floor(i*r), b = Math.min(x.length, Math.floor((i+1)*r)); let s = 0; for (let j = a; j < b; j++) s += x[j]; out[i] = s/Math.max(1, b-a); }
+  return out;
+}
+function wav(pcm){
+  const b = new ArrayBuffer(44 + pcm.length*2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o+i, c.charCodeAt(0)));
+  w(0,'RIFF'); v.setUint32(4, 36 + pcm.length*2, true); w(8,'WAVE'); w(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,16000,true); v.setUint32(28,32000,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,'data'); v.setUint32(40, pcm.length*2, true);
+  for (let i = 0; i < pcm.length; i++){ const s = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i*2, s < 0 ? s*0x8000 : s*0x7fff, true); }
+  return new Blob([b], {type:'audio/wav'});
+}
+
+/* ---------- Azure ---------- */
+function send(pcm, sec){
+  const text = $('#ref').value.trim();
+  const stop = cfg.stopAt*60, used = usedSec();
+  if (used + sec > stop){ $('#err').textContent = `이 녹음(${sec.toFixed(1)}초)을 보내면 멈춤 지점(${cfg.stopAt}분)을 넘어요. 보내지 않았어요. 설정에서 멈춤 지점을 바꿀 수 있어요.`; return; }
+  lastWav = wav(pcm);
+  $('#recInfo').textContent = `녹음 ${lastRaw.toFixed(1)}초 중 말한 부분 ${sec.toFixed(1)}초만 Azure로 보내는 중...`;
+  const entry = {t:Date.now(), month:monthKey(), sec, text, score:null};
+  log.push(entry); ls.set('pron.log', log); renderUsage();
+  const sdk = window.SpeechSDK;
+  const sc = sdk.SpeechConfig.fromSubscription(cfg.key, cfg.region); sc.speechRecognitionLanguage = 'en-US';
+  const ac = sdk.AudioConfig.fromWavFileInput(new File([lastWav], 'mine.wav', {type:'audio/wav'}));
+  const pa = new sdk.PronunciationAssessmentConfig(text, sdk.PronunciationAssessmentGradingSystem.HundredMark, sdk.PronunciationAssessmentGranularity.Phoneme, true);
+  pa.enableProsodyAssessment = true;
+  const reco = new sdk.SpeechRecognizer(sc, ac); pa.applyTo(reco);
+  reco.recognizeOnceAsync(res => {
+    reco.close();
+    if (res.reason === sdk.ResultReason.Canceled){ const c = sdk.CancellationDetails.fromResult(res); showErr(c.errorDetails); return; }
+    const j = JSON.parse(res.properties.getProperty(sdk.PropertyId.SpeechServiceResponse_JsonResult) || '{}');
+    const nb = j.NBest?.[0]; if (!nb){ $('#recInfo').textContent = `이번 녹음 ${sec.toFixed(1)}초 · 알아들을 수 있는 말이 없었어요.`; return; }
+    entry.score = nb.PronunciationAssessment?.PronScore ?? null; ls.set('pron.log', log); renderUsage();
+    $('#recInfo').textContent = `녹음 ${lastRaw.toFixed(1)}초 → 보낸 길이 ${sec.toFixed(1)}초 · 이번 달 누적 ${fmt(usedSec())}`;
+    showResult(nb);
+  }, e => { reco.close(); showErr(String(e)); });
+}
+function showErr(d){
+  d = String(d || '');
+  $('#err').textContent = /401|auth|subscription/i.test(d) ? 'Azure 키나 지역이 맞지 않아요. 설정을 확인해 주세요.' : /429|quota|throttl/i.test(d) ? 'Azure 무료 한도가 찼거나 요청이 너무 많아요. (무료 요금제는 돈이 나가지 않고 멈춰요)' : 'Azure 분석에 실패했어요: ' + d.slice(0, 120);
+  $('#recInfo').textContent = '';
+}
+
+const KO = {Mispronunciation:'발음이 달라요', Omission:'빠뜨렸어요', Insertion:'없는 말이 들어갔어요', UnexpectedBreak:'중간에 끊겼어요', MissingBreak:'여기서 살짝 쉬어야 해요', Monotone:'억양이 너무 평평해요'};
+function showResult(nb){
+  const p = nb.PronunciationAssessment || {};
+  const figs = [['종합', p.PronScore], ['정확도', p.AccuracyScore], ['유창성', p.FluencyScore], ['억양·리듬', p.ProsodyScore], ['완성도', p.CompletenessScore]].filter(f => f[1] != null);
+  $('#figs').innerHTML = figs.map(([k, v]) => `<div class="fig"><b>${esc(Math.round(v))}</b><span>${esc(k)}</span></div>`).join('');
+  const notes = [];
+  $('#words').innerHTML = (nb.Words || []).map(w => {
+    const a = w.PronunciationAssessment || {}, sc = a.AccuracyScore ?? 0, et = a.ErrorType || 'None';
+    const pros = w.PronunciationAssessment?.Feedback?.Prosody || {};
+    const pe = [...(pros.Break?.ErrorTypes || []), ...(pros.Intonation?.ErrorTypes || [])].filter(x => x && x !== 'None');
+    const weak = (w.Phonemes || []).filter(ph => (ph.PronunciationAssessment?.AccuracyScore ?? 100) < 60).map(ph => ph.Phoneme);
+    if (et !== 'None') notes.push(`<b>${esc(w.Word)}</b>: ${esc(KO[et] || et)}${weak.length ? ` (약한 소리: /${esc(weak.join(' '))}/)` : ''}`);
+    pe.forEach(x => notes.push(`<b>${esc(w.Word)}</b>: ${esc(KO[x] || x)}`));
+    const cls = et === 'Omission' || sc < 60 ? 'bad' : sc < 80 || pe.length ? 'mid' : 'good';
+    return `<span class="w ${cls}">${esc(w.Word)}<small>${et === 'Omission' ? '빠짐' : esc(Math.round(sc))}</small></span>`;
+  }).join('');
+  $('#notes').innerHTML = notes.length ? notes.map(n => `<li>${n}</li>`).join('') : '<li>고칠 곳이 거의 없어요. 잘했어요!</li>';
+  $('#result').hidden = false; $('#result').scrollIntoView({behavior:'smooth'});
+}
+$('#playMine').onclick = () => { if (lastWav) new Audio(URL.createObjectURL(lastWav)).play().catch(() => {}); };
+
+$('#rec').onclick = async () => {
+  $('#err').textContent = '';
+  if (rec){ stopRec(); return; }
+  if (!cfg.key){ $('#err').textContent = '먼저 아래 설정에 Azure 키를 넣어주세요.'; $('#setBox').open = true; return; }
+  if (!window.SpeechSDK){ $('#err').textContent = 'Azure 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'; return; }
+  if (usedSec() >= cfg.stopAt*60){ $('#err').textContent = '이번 달 멈춤 지점에 도달해서 녹음을 막아뒀어요.'; return; }
+  if (!$('#ref').value.trim()){ $('#err').textContent = '읽을 문장을 먼저 넣어주세요.'; return; }
+  try { await startRec(); } catch(e){ $('#err').textContent = '마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요.'; }
+};
+renderUsage();
+}
+</script>
+</body>
+</html>
